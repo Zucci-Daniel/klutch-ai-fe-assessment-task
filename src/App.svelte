@@ -8,7 +8,7 @@
   let selectedTaskIds = new Set<string>()
   let isBatchUpdating = false, batchError = '', batchSuccess = ''
   let batchStatus = '', batchDueDate = '', batchArea = ''
-  const STATUSES: TaskStatus[] = ['Open', 'InProgress', 'InReview', 'Completed', 'Cancelled']
+  const STATUSES: TaskStatus[] = ['Open', 'InProgress', 'InReview', 'Completed', 'Canceled']
   const columnConfig: TaskTableColumnConfig = {
     showCheckbox: true,
     showStatus: true,
@@ -45,15 +45,18 @@
     const {taskId, selected, shiftKey, rowIndex} = event.detail
     if (shiftKey && rowIndex !== undefined && selectedTaskIds.size > 0) {
       const anchor = tasks.findIndex(t => selectedTaskIds.has(t.id))
-      tasks.slice(Math.min(anchor, rowIndex), Math.max(anchor, rowIndex) + 1).forEach(t => selectedTaskIds.add(t.id))
+      const newSet = new Set(selectedTaskIds)
+      tasks.slice(Math.min(anchor, rowIndex), Math.max(anchor, rowIndex) + 1).forEach(t => newSet.add(t.id))
+      selectedTaskIds = newSet
     } else {
+      const newSet = new Set(selectedTaskIds)
       if (selected) {
-        selectedTaskIds.add(taskId)
+        newSet.add(taskId)
       } else {
-        selectedTaskIds.delete(taskId)
+        newSet.delete(taskId)
       }
+      selectedTaskIds = newSet
     }
-    selectedTaskIds = selectedTaskIds // Trigger reactivity
   }
   function selectAll(): void {
     selectedTaskIds = new Set(tasks.map(t => t.id))
@@ -73,7 +76,7 @@
     try {
       const updated = await getMockAPI().updateTasksBatch(Array.from(selectedTaskIds), updates)
       const map = new Map(updated.map(t => [t.id, t]))
-      tasks = tasks.map(t => map.get(t.id) ?? t)
+      tasks = [...tasks.map(t => map.get(t.id) ?? t)]
       const fields = [batchStatus && `status to "${batchStatus}"`, batchDueDate && `due date to ${batchDueDate}`, batchArea.trim() && `area to "${batchArea.trim()}"`].filter(Boolean).join(', ')
       const titles = updated.map(t => `"${t.title}"`).join(', ')
       batchSuccess = `Updated ${fields} for ${updated.length} task${updated.length === 1 ? '' : 's'}: ${titles}.`
